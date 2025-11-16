@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scratch Clicker</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Use Inter font -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1a202c; /* Dark background */
+            color: #e2e8f0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* Custom Styles for the Clicker Game */
+        .game-container {
+            max-width: 500px;
+            width: 100%;
+            background: #2d3748;
+            border: 4px solid #4a5568;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.5), inset 0 0 10px rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 20px;
+        }
+
+        .scratch-panel {
+            cursor: pointer;
+            width: 100%;
+            height: 250px;
+            margin: 20px auto;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #ffd700, #ff8c00); /* Gold/Scratch color */
+            border: 5px solid #ffcc00;
+            box-shadow: inset 0 0 15px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+            user-select: none;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .scratch-panel:hover {
+            transform: scale(1.02);
+            box-shadow: inset 0 0 25px rgba(0, 0, 0, 0.7);
+        }
+
+        .scratch-panel:active {
+            transform: scale(0.98);
+            background: linear-gradient(135deg, #ffcc00, #e67e22);
+        }
+
+        .scratch-icon {
+            font-size: 80px;
+            text-shadow: 0 4px 8px rgba(0, 0, 0, 0.5);
+        }
+
+        .upgrade-button {
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+        }
+
+        .upgrade-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 8px rgba(0, 0, 0, 0.4);
+        }
+
+        .upgrade-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .floating-text {
+            position: absolute;
+            color: #38a169; /* Green color for positive effect */
+            font-weight: 900;
+            font-size: 24px;
+            opacity: 0;
+            animation: floatup 1s ease-out forwards;
+        }
+
+        @keyframes floatup {
+            0% {
+                transform: translateY(0) scale(1);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(-50px) scale(0.8);
+                opacity: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div id="app" class="game-container">
+    <h1 class="text-4xl font-extrabold text-center mb-4 text-yellow-400">
+        ✨ Scratch Tycoon ✨
+    </h1>
+    <div class="text-center mb-6 p-4 rounded-lg bg-gray-700 shadow-md">
+        <div class="text-xl font-bold">Scratches: <span id="scratches-display" class="text-lime-400">0</span></div>
+        <div class="text-sm text-gray-400">
+            Click Power: <span id="click-power-display">1</span> | 
+            SPS (Idle): <span id="sps-display">0</span>
+        </div>
+    </div>
+    
+    <!-- Scratch Panel -->
+    <div id="scratch-panel" class="scratch-panel group">
+        <span class="scratch-icon">🎁</span>
+        <div class="text-2xl font-bold mt-2">SCRATCH ME!</div>
+    </div>
+
+    <div class="text-sm text-center text-gray-500 mt-2 mb-4">
+        Your User ID: <span id="user-id-display" class="font-mono text-xs">Loading...</span>
+    </div>
+
+    <!-- Upgrades Section -->
+    <h2 class="text-2xl font-bold mt-8 mb-4 text-center border-b border-gray-600 pb-2 text-blue-400">Upgrades</h2>
+    <div id="upgrades-container" class="space-y-4">
+        <!-- Upgrades will be dynamically inserted here -->
+    </div>
+
+    <!-- Status/Message Display -->
+    <div id="status-message" class="mt-4 text-center text-red-400 font-semibold hidden"></div>
+    
+    <!-- Lore Modal -->
+    <div id="lore-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 z-50 hidden flex justify-center items-center p-4">
+        <div class="bg-gray-800 p-6 rounded-xl shadow-2xl max-w-lg w-full border-2 border-indigo-400">
+            <h3 class="text-3xl font-bold mb-4 text-blue-300 border-b border-gray-600 pb-2" id="modal-title">Upgrade Lore</h3>
+            <p id="modal-content" class="text-gray-300 text-base leading-relaxed mb-6"></p>
+            <button id="close-modal-btn" class="w-full py-2 bg-red-600 hover:bg-red-500 text-white font-bold rounded-lg transition">Close</button>
+        </div>
+    </div>
+    
+    <!-- Loading Spinner (Hidden by default) -->
+    <div id="loading-spinner" class="fixed inset-0 bg-gray-900 bg-opacity-90 z-50 hidden flex-col justify-center items-center">
+        <div class="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-yellow-500"></div>
+        <div class="mt-4 text-lg font-semibold text-yellow-400">Generating Lore...</div>
+    </div>
+</div>
+
+<script type="module">
+    // Firebase Imports
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot, updateDoc, getDoc, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // setLogLevel('Debug'); // Uncomment for debugging Firestore
+
+    // Global variables (MUST BE PROVIDED BY CANVAS)
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+    const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+    
+    // --- Gemini API Configuration ---
+    const apiKey = ""; // Left empty for Canvas to provide
+    const apiUrlBase = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent";
+
+
+    // --- Game State Variables ---
+    let game = {
+        scratches: 0,
+        clickPower: 1,
+        sps: 0 // Scratches Per Second (Idle Rate)
+    };
+    
+    let db, auth;
+    let userId = null;
+    let isAuthReady = false;
+
+    // Upgrade configuration
+    const UPGRADES_DATA = [
+        { id: 'power_1', name: '✏️ Better Scratch Tool', baseCost: 10, multiplier: 1.5, type: 'click', effect: 1, level: 0, desc: '+1 Scratch per click' },
+        { id: 'sps_1', name: '🤖 Auto-Scratcher Bot', baseCost: 100, multiplier: 1.6, type: 'sps', effect: 1, level: 0, desc: '+1 Scratch per second' },
+        { id: 'power_2', name: '💎 Diamond Tip Stylus', baseCost: 1000, multiplier: 1.8, type: 'click', effect: 10, level: 0, desc: '+10 Scratches per click' },
+        { id: 'sps_2', name: '🏭 Scratch Factory', baseCost: 5000, multiplier: 2.0, type: 'sps', effect: 20, level: 0, desc: '+20 Scratches per second' },
+    ];
+    let upgrades = [...UPGRADES_DATA]; // Deep copy for mutable state
+
+    // DOM Elements
+    const scratchesDisplay = document.getElementById('scratches-display');
+    const clickPowerDisplay = document.getElementById('click-power-display');
+    const spsDisplay = document.getElementById('sps-display');
+    const scratchPanel = document.getElementById('scratch-panel');
+    const upgradesContainer = document.getElementById('upgrades-container');
+    const userIdDisplay = document.getElementById('user-id-display');
+    const statusMessage = document.getElementById('status-message');
+    const loreModal = document.getElementById('lore-modal');
+    const modalTitle = document.getElementById('modal-title');
+    const modalContent = document.getElementById('modal-content');
+    const closeModalBtn = document.getElementById('close-modal-btn');
+    const loadingSpinner = document.getElementById('loading-spinner');
+    
+    closeModalBtn.addEventListener('click', () => loreModal.classList.add('hidden'));
+
+    // --- Utility Functions ---
+
+    // Function to format numbers (e.g., 1234567 -> 1,234,567)
+    const formatNumber = (num) => {
+        return num.toLocaleString('en-US', { maximumFractionDigits: 0 });
+    };
+
+    // Displays a floating number effect near the scratch panel
+    const showFloatingText = (amount, event) => {
+        const textElement = document.createElement('div');
+        textElement.textContent = `+${formatNumber(amount)}`;
+        textElement.classList.add('floating-text');
+        
+        // Position the text relative to the click location, or center if touch
+        if (event && event.clientX && event.clientY) {
+            const rect = scratchPanel.getBoundingClientRect();
+            textElement.style.left = `${event.clientX - rect.left - 30}px`;
+            textElement.style.top = `${event.clientY - rect.top - 30}px`;
+        } else {
+             // Fallback to random position within the panel
+            const x = Math.random() * (scratchPanel.clientWidth - 100) + 50;
+            const y = Math.random() * (scratchPanel.clientHeight - 100) + 50;
+            textElement.style.left = `${x}px`;
+            textElement.style.top = `${y}px`;
+        }
+
+        scratchPanel.appendChild(textElement);
+
+        // Remove the element after the animation finishes
+        setTimeout(() => {
+            textElement.remove();
+        }, 1000);
+    };
+
+    // --- Firebase Initialization and Auth ---
+
+    const initializeFirebase = async () => {
+        try {
+            if (Object.keys(firebaseConfig).length === 0) {
+                console.error("Firebase configuration is missing.");
+                // Fallback: Enable game without persistence
+                isAuthReady = true;
+                userId = crypto.randomUUID();
+                userIdDisplay.textContent = 'Non-Persistent Mode';
+                renderGameUI();
+                return;
+            }
+
+            const app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+
+            // Authentication Listener
+            onAuthStateChanged(auth, (user) => {
+                if (user) {
+                    userId = user.uid;
+                    isAuthReady = true;
+                    userIdDisplay.textContent = user.uid;
+                    console.log("Firebase Auth Ready. User ID:", userId);
+                    startDataListener(); // Start listening for game data
+                } else {
+                    // This block should ideally not run if signIn is successful, but handles initial state.
+                    console.log("User signed out.");
+                }
+            });
+
+            // Sign in with custom token or anonymously
+            if (initialAuthToken) {
+                await signInWithCustomToken(auth, initialAuthToken);
+                console.log("Signed in with custom token.");
+            } else {
+                await signInAnonymously(auth);
+                console.log("Signed in anonymously.");
+            }
+
+        } catch (error) {
+            console.error("Error initializing Firebase or signing in:", error);
+            // Fallback: Enable game without persistence
+            isAuthReady = true;
+            userId = crypto.randomUUID();
+            userIdDisplay.textContent = 'Non-Persistent Mode (Error)';
+            renderGameUI();
+        }
+    };
+
+
+    // --- Firestore Data Handlers ---
+
+    // Get the Firestore document reference
+    const getGameStateDocRef = () => {
+        if (!db || !userId) return null;
+        // Private Data Path: /artifacts/{appId}/users/{userId}/scratch_clicker_data/game_state
+        return doc(db, 'artifacts', appId, 'users', userId, 'scratch_clicker_data', 'game_state');
+    };
+
+    // Start real-time listener for game state
+    const startDataListener = () => {
+        const docRef = getGameStateDocRef();
+        if (!docRef) {
+            console.warn("Cannot start listener: Firestore not ready.");
+            return;
+        }
+
+        onSnapshot(docRef, (docSnap) => {
+            if (docSnap.exists()) {
+                const loadedState = docSnap.data();
+                console.log("Game state loaded/updated:", loadedState);
+                
+                // Load core game stats
+                game.scratches = loadedState.scratches || 0;
+                game.clickPower = loadedState.clickPower || 1;
+                game.sps = loadedState.sps || 0;
+
+                // Load upgrade levels
+                if (loadedState.upgrades && Array.isArray(loadedState.upgrades)) {
+                    upgrades.forEach(localUpgrade => {
+                        const savedUpgrade = loadedState.upgrades.find(u => u.id === localUpgrade.id);
+                        if (savedUpgrade) {
+                            localUpgrade.level = savedUpgrade.level;
+                        }
+                    });
+                } else {
+                     // If saved upgrades array is empty, ensure local levels are reset (shouldn't happen on first load but good safeguard)
+                     upgrades.forEach(u => u.level = 0);
+                }
+
+                renderGameUI();
+            } else {
+                console.log("No initial game state found. Creating default state.");
+                saveGameState(); // Save default state
+            }
+        }, (error) => {
+            console.error("Firestore snapshot error:", error);
+            // Handle error (e.g., show a message to the user)
+        });
+    };
+
+    // Save the current game state to Firestore
+    const saveGameState = async () => {
+        if (!isAuthReady || !userId) {
+            console.log("Skipping save: Auth not ready or in non-persistent mode.");
+            return;
+        }
+
+        const docRef = getGameStateDocRef();
+        if (!docRef) return;
+
+        // Prepare the state object for saving
+        const stateToSave = {
+            scratches: game.scratches,
+            clickPower: game.clickPower,
+            sps: game.sps,
+            upgrades: upgrades.map(u => ({ id: u.id, level: u.level })) // Only save essential upgrade data
+        };
+
+        try {
+            await setDoc(docRef, stateToSave, { merge: true });
+            // console.log("Game state saved successfully.");
+        } catch (error) {
+            console.error("Error saving game state:", error);
+        }
+    };
+
+
+    // --- Gemini API Handler ---
+
+    /**
+     * Calls the Gemini API with exponential backoff.
+     * @param {string} prompt The user prompt.
+     * @param {string} systemPrompt The system instruction.
+     * @param {number} maxRetries Maximum number of retries.
+     * @param {number} delay Initial delay in ms.
+     * @returns {Promise<string|null>} The generated text or null on failure.
+     */
+    const callGeminiApi = async (prompt, systemPrompt, maxRetries = 3, delay = 1000) => {
+        const url = `${apiUrlBase}?key=${apiKey}`;
+        const payload = {
+            contents: [{ parts: [{ text: prompt }] }],
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            generationConfig: {
+                temperature: 0.8 // Slightly higher temperature for creative lore
+            }
+        };
+
+        for (let attempt = 0; attempt < maxRetries; attempt++) {
+            try {
+                loadingSpinner.classList.remove('hidden');
+                
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    loadingSpinner.classList.add('hidden');
+                    return result.candidates?.[0]?.content?.parts?.[0]?.text || "Generation failed: Empty response.";
+                }
+
+                if (response.status === 429) {
+                    // Too many requests - retry
+                    console.warn(`Attempt ${attempt + 1}: Rate limit hit. Retrying in ${delay / 1000}s...`);
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    delay *= 2; // Exponential backoff
+                } else {
+                    // Non-retryable error
+                    loadingSpinner.classList.add('hidden');
+                    console.error(`Gemini API Error (HTTP ${response.status}): ${await response.text()}`);
+                    return `Error: Could not generate content (HTTP ${response.status}).`;
+                }
+
+            } catch (error) {
+                loadingSpinner.classList.add('hidden');
+                console.error(`Gemini API Fetch Error: ${error}`);
+                return `Error: Failed to connect to the generator.`;
+            }
+        }
+        loadingSpinner.classList.add('hidden');
+        return "Error: Maximum API retry attempts reached.";
+    };
+    
+    // --- Gemini Feature Logic ---
+
+    const generateUpgradeLore = async (upgrade) => {
+        // Construct a dynamic prompt based on the upgrade's current level and effect
+        const prompt = `Write a two-paragraph, evocative lore entry for the acquisition of the "${upgrade.name}". 
+                        Mention its current level (Level ${upgrade.level}), the total current SPS (Scratches Per Second) which is ${game.sps}, and describe the mythical or industrial scale of its operation.
+                        The tone should be epic, slightly humorous, and highly exaggerated, fitting a clicker game tycoon narrative.`;
+
+        const systemPrompt = "You are the Lore Master of a Scratch Tycoon idle game. Your task is to generate short, compelling, and descriptive text entries for powerful upgrades. Format the output with clear paragraph breaks.";
+
+        const lore = await callGeminiApi(prompt, systemPrompt);
+        
+        // Display the result in the modal
+        modalTitle.textContent = `${upgrade.name} - The Saga`;
+        // Replace newline characters with HTML breaks for proper paragraph rendering
+        modalContent.innerHTML = lore.replace(/\n\n/g, '<br><br>').replace(/\n/g, '<br>').replace(/\*/g, ''); 
+        
+        loreModal.classList.remove('hidden');
+    };
+
+
+    // --- Game Logic ---
+
+    // The main click/tap function
+    const performClick = (event) => {
+        const amount = game.clickPower;
+        game.scratches += amount;
+        showFloatingText(amount, event);
+        renderGameUI();
+        saveGameState(); // Save immediately after a click
+    };
+
+    // Handles purchasing an upgrade
+    const purchaseUpgrade = (upgradeId) => {
+        const upgrade = upgrades.find(u => u.id === upgradeId);
+        if (!upgrade) return;
+
+        const currentCost = calculateCost(upgrade);
+        
+        if (game.scratches >= currentCost) {
+            // Deduct cost and apply effect
+            game.scratches -= currentCost;
+            upgrade.level += 1;
+
+            if (upgrade.type === 'click') {
+                game.clickPower += upgrade.effect;
+            } else if (upgrade.type === 'sps') {
+                game.sps += upgrade.effect;
+            }
+
+            // Recalculate cost for next level
+            renderGameUI();
+            saveGameState();
+            
+            // Show status message for success
+            showStatusMessage(`Purchased ${upgrade.name} (Lvl ${upgrade.level})!`, 'text-green-400');
+
+        } else {
+            // Show status message for failure
+            showStatusMessage(`Not enough scratches for ${upgrade.name}!`, 'text-red-400');
+        }
+    };
+
+    // Calculates the cost of the next level
+    const calculateCost = (upgrade) => {
+        return Math.floor(upgrade.baseCost * Math.pow(upgrade.multiplier, upgrade.level));
+    };
+
+    // The idle game loop (runs every second)
+    const idleLoop = () => {
+        if (game.sps > 0) {
+            game.scratches += game.sps;
+            // No floating text for idle gain to avoid clutter, just update UI
+            renderGameUI();
+            
+            // Save less frequently for idle updates (e.g., every 5 seconds)
+            if (Date.now() % 5000 < 1000) {
+                 saveGameState();
+            }
+        }
+    };
+
+    // --- UI Rendering ---
+
+    // Update the main score and stats display
+    const updateStatsDisplay = () => {
+        scratchesDisplay.textContent = formatNumber(game.scratches);
+        clickPowerDisplay.textContent = formatNumber(game.clickPower);
+        spsDisplay.textContent = formatNumber(game.sps);
+    };
+
+    // Update the upgrades section
+    const renderUpgrades = () => {
+        upgradesContainer.innerHTML = ''; // Clear existing
+        
+        upgrades.forEach(upgrade => {
+            const cost = calculateCost(upgrade);
+            const canAfford = game.scratches >= cost;
+            
+            const upgradeDiv = document.createElement('div');
+            // Added flex-wrap and gap-2 for better mobile layout
+            upgradeDiv.classList.add('flex', 'justify-between', 'items-center', 'p-4', 'bg-gray-800', 'rounded-lg', 'shadow-lg', 'flex-wrap', 'gap-2'); 
+            
+            const purchaseButtonHTML = `
+                <button 
+                    id="btn-${upgrade.id}"
+                    class="upgrade-button py-2 px-4 rounded-lg font-bold text-sm transition-all duration-200 w-full sm:w-auto
+                           ${canAfford ? 'bg-green-600 hover:bg-green-500 text-white' : 'bg-gray-600 text-gray-300'}"
+                    ${!canAfford ? 'disabled' : ''}
+                >
+                    Buy: ${formatNumber(cost)} 🪙
+                </button>
+            `;
+
+            let loreButtonHTML = '';
+
+            // --- LLM Feature Integration: Lore Generator button ---
+            // Show the Lore button once the user owns at least one Scratch Factory (sps_2)
+            if (upgrade.id === 'sps_2' && upgrade.level >= 1) {
+                loreButtonHTML = `
+                    <button 
+                        id="lore-btn-${upgrade.id}"
+                        class="upgrade-button py-2 px-4 rounded-lg font-bold text-sm transition-all duration-200 w-full sm:w-auto 
+                               bg-indigo-600 hover:bg-indigo-500 text-white"
+                    >
+                        Generate Lore ✨
+                    </button>
+                `;
+            }
+
+
+            upgradeDiv.innerHTML = `
+                <div class="w-full">
+                    <div class="font-bold text-lg text-white">${upgrade.name} <span class="text-sm text-gray-400">(Lvl ${upgrade.level})</span></div>
+                    <div class="text-sm text-gray-300">${upgrade.desc}</div>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto items-center">
+                    ${loreButtonHTML}
+                    ${purchaseButtonHTML}
+                </div>
+            `;
+
+            upgradesContainer.appendChild(upgradeDiv);
+
+            // Add event listeners
+            const purchaseButton = upgradeDiv.querySelector(`#btn-${upgrade.id}`);
+            if (purchaseButton) {
+                purchaseButton.addEventListener('click', () => purchaseUpgrade(upgrade.id));
+            }
+            
+            const loreButton = upgradeDiv.querySelector(`#lore-btn-${upgrade.id}`);
+            if (loreButton) {
+                loreButton.addEventListener('click', () => generateUpgradeLore(upgrade));
+            }
+        });
+    };
+    
+    // Shows a temporary message to the user
+    const showStatusMessage = (message, colorClass = 'text-white') => {
+        statusMessage.textContent = message;
+        statusMessage.className = `mt-4 text-center font-semibold ${colorClass}`; // Reset classes, apply new ones
+        statusMessage.classList.remove('hidden');
+
+        // Hide after 3 seconds
+        setTimeout(() => {
+            statusMessage.classList.add('hidden');
+        }, 3000);
+    };
+
+
+    // Master render function
+    const renderGameUI = () => {
+        updateStatsDisplay();
+        renderUpgrades();
+    };
+
+
+    // --- Initialization ---
+
+    // Event listeners
+    scratchPanel.addEventListener('click', performClick);
+    scratchPanel.addEventListener('touchstart', (e) => {
+        // Prevent default behavior (e.g., scrolling) on touch
+        e.preventDefault(); 
+        performClick(e);
+    });
+
+    // Start the game logic (idle loop)
+    setInterval(idleLoop, 1000);
+
+    // Start Firebase setup
+    initializeFirebase();
+
+    // Initial render before data loads
+    renderGameUI();
+
+</script>
+</body>
+</html>
